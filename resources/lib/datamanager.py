@@ -146,9 +146,11 @@ class CacheManagerThread(threading.Thread):
 
         m = hashlib.md5()
         for item in items:
-            item_string = "%s_%s_%s_%s_%s_%s" % (
+            item_string = "%s_%s_%s_%s_%s_%s_%s_%s" % (
                 item.name,
                 item.play_count,
+                item.last_played,
+                sorted((item.unique_ids or {}).items()),
                 item.favorite,
                 item.resume_time,
                 item.recursive_unplayed_items_count,

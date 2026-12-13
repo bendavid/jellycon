@@ -377,6 +377,7 @@ def get_default_filters():
 
     filer_list = [
         "DateCreated",
+        "ProviderIds",
         "EpisodeCount",
         "SeasonCount",
         "Path",

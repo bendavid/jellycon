@@ -5,6 +5,7 @@ from __future__ import (
 import sys
 
 from dateutil import tz
+from dateutil.parser import isoparse
 from six import ensure_text
 from six.moves.urllib.parse import quote
 import xbmc
@@ -48,6 +49,8 @@ class ItemDetails:
     production_location = []
     genres = []
     play_count = 0
+    last_played = None
+    unique_ids = None
     director = []
     writer = []
     cast = []
@@ -286,9 +289,26 @@ def extract_item_info(item, gui_options):
     # Process UserData
     user_data = item.get("UserData", {})
 
+    if item_details.item_type in ("Movie", "Series", "Season", "Episode"):
+        item_details.unique_ids = {
+            key.lower(): value for key, value in (item.get("ProviderIds") or {}).items() if key and value
+        }
+        if item_details.id:
+            item_details.unique_ids["jellyfin"] = item_details.id
+        if item_details.series_id:
+            item_details.unique_ids["tvshow.jellyfin"] = item_details.series_id
+
+        last_played = user_data.get("LastPlayedDate")
+        if last_played:
+            try:
+                item_details.last_played = isoparse(last_played).astimezone().strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                log.warning("Invalid LastPlayedDate for item {0}".format(item_details.id))
+
     if user_data.get("Played"):
         item_details.overlay = "6"
-        item_details.play_count = 1
+        # Jellyfin counts starts, but Kodi treats any positive play count as watched.
+        item_details.play_count = user_data.get("PlayCount") or 1
     else:
         item_details.overlay = "7"
         item_details.play_count = 0
@@ -496,6 +516,10 @@ def add_gui_item(url, item_details, display_options, folder=True, default_sort=F
             video_tag.setSortTitle(list_item_name)
         video_tag.setDuration(round(item_details.duration))
         video_tag.setPlaycount(item_details.play_count)
+        if item_details.last_played:
+            video_tag.setLastPlayed(item_details.last_played)
+        if item_details.unique_ids:
+            video_tag.setUniqueIDs(item_details.unique_ids)
         if item_details.favorite == 'true':
             video_tag.setTop250(1)
         if item_details.year:
@@ -513,6 +537,10 @@ def add_gui_item(url, item_details, display_options, folder=True, default_sort=F
             info_labels["sorttitle"] = list_item_name
         info_labels["duration"] = item_details.duration
         info_labels["playcount"] = item_details.play_count
+        if item_details.last_played:
+            info_labels["lastplayed"] = item_details.last_played
+        if item_details.unique_ids:
+            list_item.setUniqueIDs(item_details.unique_ids)
         if item_details.favorite == 'true':
             info_labels["top250"] = "1"
 
